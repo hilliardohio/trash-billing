@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hilliard Solid Waste Billing Coverage Map</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--ink:#1c2630;--mut:#5d6b78;--line:#d9dee3;--bg:#f6f7f8;--panel:#fff;--billed:#2f6fb3;--sf:#d7301f;--new:#f28e2b;--duplex:#8c564b;--condo:#17a2a2;--unit:#7f7f7f;--lot:#8e44ad;--multi:#9c8f6b;--other:#a3acb5}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+#app{display:flex;height:100%}
+#side{width:370px;max-width:92vw;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;flex:none;padding:16px 16px 28px}
+#map{flex:1;min-width:0;background:#e6eaed}
+.m li{margin:0 0 6px}.m ol{padding-left:18px;margin:6px 0;font-size:12.5px;color:var(--ink)}
+h1{font-size:18px;margin:0 0 2px;line-height:1.25}
+.sub{color:var(--mut);font-size:12.5px;margin:0 0 12px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:18px 0 6px;border-top:1px solid var(--line);padding-top:12px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.tile b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.tile span{font-size:12px;color:var(--mut)}
+label.row{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer}
+label.row input{margin:0;flex:none}
+.sw{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.35)}
+.sw.sq{border-radius:2px}
+.cnt{margin-left:auto;color:var(--mut);font-variant-numeric:tabular-nums;font-size:12.5px}
+.grp{font-weight:600;margin:10px 0 2px}
+.hint{color:var(--mut);font-size:12px;margin:2px 0 6px}
+select,input[type=search]{font:inherit;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);width:100%}
+.frow{display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600;font-size:11.5px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.z{cursor:pointer}
+tr.z:hover{background:#f0f4f8}
+.bar{height:4px;background:#e6e9ec;border-radius:2px;margin-top:3px}
+.bar i{display:block;height:4px;background:var(--sf);border-radius:2px}
+#res{max-height:190px;overflow:auto;margin-top:4px}
+#res div{padding:4px 2px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px}
+#res div:hover{background:#f0f4f8}
+.pill{display:inline-block;font-size:11px;padding:1px 6px;border-radius:9px;color:#fff;vertical-align:1px}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--mut);font-size:12.5px}
+.um{columns:2;font-size:12px;margin:6px 0 0;padding:0;list-style:none}
+
+.slab{position:absolute;font:600 11px/1 system-ui,sans-serif;color:#39434d;white-space:nowrap;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;pointer-events:none}
+.slab.mj{font-size:12px;color:#1c2630}
+#tog{display:none;position:absolute;z-index:1000;top:10px;left:54px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;font:inherit}
+.leaflet-popup-content{font:13px/1.4 system-ui,sans-serif;margin:10px 12px}
+.leaflet-popup-content b.t{font-size:14px}
+.leaflet-popup-content dl{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;margin:6px 0 0}
+.leaflet-popup-content dt{color:var(--mut)}
+.leaflet-popup-content dd{margin:0}
+@media(max-width:760px){#side{position:absolute;z-index:1100;height:100%;box-shadow:2px 0 12px rgba(0,0,0,.2)}#side.hide{display:none}#tog{display:block}}
+</style>
+</head>
+<body>
+<div id="app">
+<aside id="side">
+  <h1>Hilliard Solid Waste Billing Coverage</h1>
+  <p class="sub">Billing list dated 12/3/2026 compared with City address points, Franklin County Auditor parcels and OpenGov permits (pulled 12/4/2026). Streets, street names and parcel lines are drawn from Franklin County GIS; zoom in for parcel boundaries.</p>
+  <div class="tiles" id="tiles"></div>
+
+  <h2>Find an address</h2>
+  <input type="search" id="q" placeholder="e.g. 4963 Abberton" autocomplete="off">
+  <div id="res"></div>
+
+  <h2>Layers</h2>
+  <label class="row"><input type="checkbox" data-l="billed" checked><span class="sw" style="background:var(--billed)"></span>Billed addresses<span class="cnt" id="c-billed"></span></label>
+
+  <div class="grp">Base map</div>
+  <label class="row"><input type="checkbox" id="ls"><span class="sw sq" style="background:#fff;height:5px"></span>Streets and street names</label>
+  <label class="row"><input type="checkbox" id="lp" checked><span class="sw sq" style="background:none;border-color:#7d8a96"></span>All parcel boundaries<span class="cnt">zoom in</span></label>
+
+  <div class="grp">Not billed — address points</div>
+  <p class="hint">Residential addresses in the City's address layer with no match on the billing list. Best view of new subdivisions, because addresses are assigned before the Auditor splits the lots.</p>
+  <label class="row"><input type="checkbox" data-l="ap-sf" checked><span class="sw" style="background:var(--sf)"></span>Single-family dwelling<span class="cnt" id="c-ap-sf"></span></label>
+  <label class="row"><input type="checkbox" data-l="ap-new" checked><span class="sw" style="background:var(--new)"></span>Structure type not yet coded<span class="cnt" id="c-ap-new"></span></label>
+  <label class="row"><input type="checkbox" data-l="ap-duplex"><span class="sw" style="background:var(--duplex)"></span>Duplex / multi-unit<span class="cnt" id="c-ap-duplex"></span></label>
+  <label class="row"><input type="checkbox" data-l="ap-condo"><span class="sw" style="background:var(--condo)"></span>Residential condominium<span class="cnt" id="c-ap-condo"></span></label>
+  <label class="row"><input type="checkbox" data-l="ap-unit"><span class="sw" style="background:var(--unit)"></span>Units in new multi-unit buildings<span class="cnt" id="c-ap-unit"></span></label>
+  <div class="frow"><span>Address added or edited</span><select id="fy"><option value="0">Any time</option><option value="2024">2024 or later</option><option value="2025">2025 or later</option><option value="2026">2026 only</option></select></div>
+
+  <div class="frow"><span>County record check</span><select id="fv"><option value="">All</option><option value="home">Home on record</option><option value="vacant">No building on record</option><option value="other">Other / unclear</option></select></div>
+  <div class="frow"><span>OpenGov permit / CO</span><select id="fc"><option value="">All</option><option value="OP">CO issued (full or partial)</option><option value="AS">Permit open, no CO</option><option value="Z">No permit found (new subdivisions)</option></select></div>
+  <p class="hint">Single-family points were also matched 12/4/2026 to OpenGov residential building permits and their Certificate of Occupancy steps. Hollow orange ring = permit open, no CO yet.</p>
+  <p class="hint">Single-family points were checked 12/4/2026 against the County Auditor's current parcels and building footprints. Solid dark-ringed dot = home on record; hollow ring = no building on record.</p>
+
+  <div class="grp">Not billed — parcels</div>
+  <p class="hint">Auditor parcels in the Hilliard tax districts with no billed address on them.</p>
+  <label class="row"><input type="checkbox" data-l="p-sf" checked><span class="sw sq" style="background:var(--sf)"></span>Single-family home<span class="cnt" id="c-p-sf"></span></label>
+  <label class="row"><input type="checkbox" data-l="p-lot" checked><span class="sw sq" style="background:var(--lot)"></span>Residential lot, no home on tax record<span class="cnt" id="c-p-lot"></span></label>
+  <label class="row"><input type="checkbox" data-l="p-condo"><span class="sw sq" style="background:var(--condo)"></span>Condominium<span class="cnt" id="c-p-condo"></span></label>
+  <label class="row"><input type="checkbox" data-l="p-multi"><span class="sw sq" style="background:var(--multi)"></span>Apartments / rental condos<span class="cnt" id="c-p-multi"></span></label>
+  <label class="row"><input type="checkbox" data-l="p-other"><span class="sw sq" style="background:var(--other)"></span>Commercial, exempt, farm, other<span class="cnt" id="c-p-other"></span></label>
+  <div class="frow"><span>Home built</span><select id="fb"><option value="0">Any year</option><option value="2015">2015 or later</option><option value="2020">2020 or later</option><option value="2023">2023 or later</option></select></div>
+  <label class="row"><input type="checkbox" id="fa"><span></span>Lots: only those with an assigned address</label>
+
+  <h2>Subdivisions with unbilled single-family addresses</h2>
+  <p class="hint">Single-family and not-yet-coded address points by subdivision, with the County record and OpenGov permit checks. Bar shows the share of the subdivision's addresses not billed. Click a row to zoom.</p>
+  <table id="subs"><thead><tr><th>Subdivision</th><th class="n">Not billed</th><th class="n">Home on record</th><th class="n">CO issued</th><th class="n">Permit, no CO</th></tr></thead><tbody></tbody></table>
+  <details><summary>Show all <span id="nsub"></span> subdivisions</summary><table id="subs2"><tbody></tbody></table></details>
+
+  <h2>Billing rows not placed on the map</h2>
+  <p class="hint" id="umh"></p>
+  <ul class="um" id="um"></ul>
+
+  <h2>How this was built</h2>
+  <details class="m"><summary>Data sources and verification steps</summary>
+  <ol>
+   <li><b>Billing list.</b> The hauler's Hilliard Resident List dated 12/3/2026 (10,815 service addresses). Addresses were standardized (street-type and direction abbreviations, lot and unit suffixes removed).</li>
+   <li><b>Placing billed addresses.</b> Each billing address was matched to the City's LBRS address point layer (maps.hilliardohio.gov, 19,871 Hilliard points). Where no point matched, the Auditor parcel site address was used. 153 rows were matched on the same house number with a near-identical street spelling and are flagged approximate; 15 could not be placed.</li>
+   <li><b>Not billed, address points.</b> Address points coded single-family, duplex, condominium or not yet coded that have no billing match. A second address on an already billed home parcel is treated as billed.</li>
+   <li><b>Not billed, parcels.</b> Franklin County Auditor parcels in tax districts 050, 053 and 054 (13,300) with no billed address on them, tested three ways: matching site address, the address point's parcel ID, and a billed point falling inside the parcel.</li>
+   <li><b>County record check.</b> Each unbilled single-family point was queried against the Auditor's current Tax Parcel layer (class code, year built, building value, owner, last sale) and the County building footprint layer within 12 metres. Result: home on record, footprint only, non-residential building, or no building on record.</li>
+   <li><b>Aerial check.</b> The new-subdivision clusters were viewed on the most recent public orthophoto (Esri World Imagery, flown 3/9/2025). It predates most 2026 construction, so it was used only as background evidence.</li>
+   <li><b>OpenGov permit and CO check.</b> Unbilled addresses on streets in the newer subdivisions were matched by house number and street to OpenGov "Building Permit - Residential" records. For each match the workflow was read for a completed Certificate of Occupancy or Certificate of Partial Occupancy step, with its date and the permit number.</li>
+  </ol>
+  <p class="hint">Limits: Auditor values and footprints lag new construction; the OpenGov match covers one record type and exact house numbers, so a permit filed under a different address format would be missed; older homes were not checked for a CO.</p>
+  </details>
+
+  <h2>Notes</h2>
+  <p class="hint">"Not billed" means no address match — it does not by itself mean service is owed. Condos, apartments and commercial sites often use private haulers. Auditor building values and footprints lag new construction, so &quot;no building on record&quot; can still be a recently finished home; the newest aerial available (March 2025) shows Hill Farm II as open field and Alton Place partly built. Resident names from the billing list are not included in this file.</p>
+</aside>
+<div id="map"><button id="tog" type="button">Layers &amp; list</button></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script type="module">
+const DATA=await (await fetch("data.json")).json();
+DATA.streets=await (await fetch("streets.json")).json();DATA.parcels=await (await fetch("parcels.json")).json();
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim();
+const COL={billed:css('billed'),sf:css('sf'),new:css('new'),duplex:css('duplex'),condo:css('condo'),unit:css('unit'),lot:css('lot'),multi:css('multi'),other:css('other')};
+const APN={sf:'Single-family dwelling',new:'Structure type not yet coded',duplex:'Duplex / multi-unit',condo:'Residential condominium',unit:'Unit in multi-unit building'};
+const VN={H:'Home on Auditor record',S:'Home on Auditor record; property sold 2025–26',F:'Building footprint present, no home on tax record yet',C:'Non-residential parcel with a building',B:'No building on record; builder/developer-owned land',N:'No building on record',X:'No parcel found at this point','':''};
+const VG={H:'home',S:'home',F:'other',C:'other',B:'vacant',N:'vacant',X:'vacant'};
+const PN={sf:'Single-family home',lot:'Residential lot, no home on tax record',condo:'Condominium',multi:'Apartments / rental condos',two:'Two-family',other:'Commercial, exempt, farm, other'};
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>n.toLocaleString('en-US');
+
+const map=L.map('map',{preferCanvas:true,zoomSnap:.5});
+const TILES=true;
+const streets=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+const aerial=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery &copy; Esri'});
+L.control.layers({'Streets':streets,'Aerial':aerial},null,{position:'topright'}).addTo(map);
+L.control.scale({metric:false}).addTo(map);
+const boundary=L.polygon(DATA.boundary,{color:'#1c2630',weight:2,dashArray:'6 4',fill:false,interactive:false});
+map.fitBounds(boundary.getBounds());
+map.createPane('parcels').style.zIndex=350;
+const rParcel=L.canvas({padding:.3,pane:'parcels',tolerance:3}), rPts=rParcel;
+map.createPane('streets').style.zIndex=330;map.getPane('streets').style.pointerEvents='none';
+map.createPane('labels').style.zIndex=640;map.getPane('labels').style.pointerEvents='none';
+const rSt=L.canvas({padding:.3,pane:'streets'});
+boundary.options.renderer=rSt;boundary.options.pane='streets';boundary.addTo(map);
+
+function popup(title,pill,color,rows){
+  return '<b class="t">'+esc(title||'(no address)')+'</b><br><span class="pill" style="background:'+color+'">'+esc(pill)+'</span><dl>'+
+    rows.filter(r=>r[1]!==''&&r[1]!=null).map(r=>'<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>').join('')+'</dl>';
+}
+const G={};
+['billed','ap-sf','ap-new','ap-duplex','ap-condo','ap-unit','p-sf','p-lot','p-condo','p-multi','p-other'].forEach(k=>G[k]=L.layerGroup());
+
+// parcels (drawn first, underneath points)
+const parcels=DATA.unbilled.map(u=>{
+  const t=u.t==='two'?'other':u.t;
+  const m=L.polygon(u.r,{renderer:rParcel,pane:'parcels',color:COL[t],weight:1.5,fillColor:COL[t],fillOpacity:t==='sf'?.5:.25});
+  m.bindPopup(()=>popup(u.a,'Not billed · parcel',COL[t],[['Note',u.n],['Parcel',u.p],['Auditor class',u.d],['Year built',u.y],['Subdivision',u.sn],['Owner',u.o],['Last sale',u.sy],['Approx. acres',u.ac]]));
+  return {m,t,u,k:'p-'+t};
+});
+// unbilled address points
+const aps=DATA.ap.map(a=>{
+  const t=a[3];
+  const v=a[9]||'', co=a[10]||'', vac='BNX'.includes(v)&&v!==''&&co!=='O'&&co!=='P';
+  const m=L.circleMarker([a[0],a[1]],vac?{renderer:rPts,pane:'parcels',radius:4.5,color:co==='A'?COL.new:COL[t],weight:2,fillColor:co==='A'?'#ffe9c7':'#fff',fillOpacity:.9}:{renderer:rPts,pane:'parcels',radius:v?6.5:5,color:v?'#1c2630':'#fff',weight:v?1.5:1,fillColor:COL[t],fillOpacity:.95});
+  m.bindPopup(()=>popup(a[2],'Not billed · address point',COL[t],[['Note',a[12]],['OpenGov',a[11]],['County record',VN[v]],['Structure type',APN[t]],['Subdivision',DATA.apsubs[a[4]]],['Address edited',a[5]],['Parcel',a[8]],['Parcel class',a[6]],['Year built',a[7]]]));
+  return {m,t,a,k:'ap-'+t};
+});
+// billed
+const billed=DATA.billed.map(b=>{
+  const m=L.circleMarker([b[0],b[1]],{renderer:rPts,pane:'parcels',radius:3,stroke:false,fillColor:COL.billed,fillOpacity:.75});
+  m.bindPopup(()=>popup(b[2],'Billed',COL.billed,[['Match',b[3]?'Approximate (spelling differs from City address)':'Exact']]));
+  G.billed.addLayer(m);
+  return {m,b};
+});
+
+function refresh(){
+  const fy=+document.getElementById('fy').value, fb=+document.getElementById('fb').value, fa=document.getElementById('fa').checked, fv=document.getElementById('fv').value, fc=document.getElementById('fc').value;
+  const n={};
+  Object.keys(G).forEach(k=>{if(k!=='billed'){G[k].clearLayers();n[k]=0}});
+  parcels.forEach(p=>{
+    if(p.t==='sf'&&fb&&!(p.u.y>=fb))return;
+    if(p.t==='lot'&&fa&&!p.u.h)return;
+    G[p.k].addLayer(p.m);n[p.k]++;
+  });
+  aps.forEach(p=>{
+    if(fy&&!(p.a[5]>=fy))return;
+    if(fv&&p.a[9]&&VG[p.a[9]]!==fv)return;
+    if(fc&&p.a[9]&&!fc.includes(p.a[10]||'-'))return;
+    G[p.k].addLayer(p.m);n[p.k]++;
+  });
+  Object.keys(n).forEach(k=>document.getElementById('c-'+k).textContent=fmt(n[k]));
+  if(typeof reorder==='function')reorder();
+}
+document.getElementById('c-billed').textContent=fmt(billed.length);
+const ORDER=['p-other','p-multi','p-condo','p-lot','p-sf','billed','ap-unit','ap-condo','ap-duplex','ap-new','ap-sf'];
+function reorder(){ORDER.forEach(k=>{if(map.hasLayer(G[k]))G[k].eachLayer(l=>l.bringToFront())})}
+// vector streets, street names and all parcel outlines
+const gSt=L.layerGroup(),gLab=L.layerGroup().addTo(map),gPar=L.layerGroup();let parBuilt=false;
+const stW=(c,z)=>c===2?(z>=17?11:z>=16?8:z>=14?5:3):c===1?(z>=17?8:z>=16?5.5:z>=14?2.5:1):(z>=16?2:1);
+if(DATA.streets)DATA.streets.lines.forEach(s=>{L.polyline(s[1],{renderer:rSt,pane:'streets',interactive:false,c:s[0],color:s[0]===2?'#f4d98f':s[0]===1?'#ffffff':'#f4f6f7',weight:stW(s[0],13),lineCap:'round'}).addTo(gSt)});
+function buildPar(){if(parBuilt||!DATA.parcels)return;parBuilt=true;DATA.parcels.forEach(p=>{const m=L.polygon(p[0],{renderer:rParcel,pane:'parcels',color:'#8a96a3',weight:.8,fill:true,fillOpacity:0});
+  m.bindPopup(()=>popup(p[2],p[5]?'Billed parcel':'Parcel not billed',p[5]?COL.billed:'#6b7783',[['Parcel',p[1]],['Auditor class',p[3]],['Year built',p[4]]]));gPar.addLayer(m)})}
+function ctx(){const z=map.getZoom(),ls=document.getElementById('ls').checked,lp=document.getElementById('lp').checked;
+  if(ls&&DATA.streets){if(!map.hasLayer(gSt))gSt.addTo(map);gSt.eachLayer(l=>{const w=stW(l.options.c,z);if(l.options.weight!==w)l.setStyle({weight:w})})}else if(map.hasLayer(gSt))map.removeLayer(gSt);
+  if(lp&&z>=15&&DATA.parcels){buildPar();if(!map.hasLayer(gPar)){gPar.addTo(map);reorder()}}else if(map.hasLayer(gPar))map.removeLayer(gPar);
+  gLab.clearLayers();if(!ls||!DATA.streets||z<14)return;
+  const b=map.getBounds(),used=[],byName={};let n=0;
+  const cand=DATA.streets.labels.filter(l=>b.contains([l[2],l[3]])&&(z>=16||l[1]===2||(z>=15&&l[8]>110))).sort((x,y)=>y[1]-x[1]||y[8]-x[8]);
+  for(const l of cand){if(n>160)break;const pt=map.latLngToContainerPoint([l[2],l[3]]);
+    if(used.some(u=>Math.abs(u.x-pt.x)<62&&Math.abs(u.y-pt.y)<15))continue;
+    if((byName[l[0]]||[]).some(u=>Math.hypot(u.x-pt.x,u.y-pt.y)<340))continue;
+    const p1=map.latLngToContainerPoint([l[4],l[5]]),p2=map.latLngToContainerPoint([l[6],l[7]]);let a=Math.atan2(p2.y-p1.y,p2.x-p1.x)*180/Math.PI;if(a>90)a-=180;if(a<-90)a+=180;
+    used.push(pt);(byName[l[0]]=byName[l[0]]||[]).push(pt);n++;
+    L.marker([l[2],l[3]],{pane:'labels',interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:'<div class="slab'+(l[1]===2?' mj':'')+'" style="transform:translate(-50%,-50%) rotate('+a.toFixed(1)+'deg)">'+esc(l[0])+'</div>'})}).addTo(gLab)}
+}
+document.getElementById('ls').checked=!TILES;
+['ls','lp'].forEach(id=>document.getElementById(id).addEventListener('change',ctx));
+map.on('moveend zoomend',ctx);
+// add in draw order: parcels, billed, unbilled points
+['p-other','p-multi','p-condo','p-lot','p-sf','billed','ap-unit','ap-condo','ap-duplex','ap-new','ap-sf'].forEach(k=>{
+  const cb=document.querySelector('input[data-l="'+k+'"]');
+  if(cb.checked)G[k].addTo(map);
+  cb.addEventListener('change',()=>{cb.checked?G[k].addTo(map):map.removeLayer(G[k]);reorder()});
+});
+['fy','fb','fa','fv','fc'].forEach(id=>document.getElementById(id).addEventListener('change',refresh));
+refresh();ctx();
+
+// tiles
+const sfAp=DATA.ap.filter(a=>a[3]==='sf'||a[3]==='new').length;
+document.getElementById('tiles').innerHTML=[
+  [fmt(DATA.stats.rows),'addresses on billing list'],
+  [fmt(DATA.ap.filter(a=>a[10]==='O'||a[10]==='P').length),'not billed, CO issued in OpenGov'],
+  [fmt(DATA.ap.filter(a=>VG[a[9]]==='home').length),'not billed, home on County record'],
+  [fmt(DATA.ap.filter(a=>VG[a[9]]==='vacant').length),'not billed, no building on record']
+].map(t=>'<div class="tile"><b>'+t[0]+'</b><span>'+t[1]+'</span></div>').join('');
+
+// subdivision table
+function subRow(s){
+  const pct=Math.round(100*s.u/s.t);
+  return '<tr class="z" data-bb="'+s.bb.join(',')+'"><td>'+esc(s.n)+'<div class="bar"><i style="width:'+pct+'%"></i></div></td><td class="n"><b>'+s.u+'</b></td><td class="n">'+s.h+'</td><td class="n">'+(s.co||0)+'</td><td class="n">'+(s.pa||0)+'</td></tr>';
+}
+const topS=DATA.subs.filter(s=>s.u>=3), rest=DATA.subs.filter(s=>s.u<3);
+document.querySelector('#subs tbody').innerHTML=topS.map(subRow).join('');
+document.querySelector('#subs2 tbody').innerHTML=rest.map(subRow).join('');
+document.getElementById('nsub').textContent=rest.length+' other';
+function hideSideIfNarrow(){if(window.innerWidth<=760)document.getElementById('side').classList.add('hide')}
+document.querySelectorAll('tr.z').forEach(tr=>tr.addEventListener('click',()=>{
+  const b=tr.dataset.bb.split(',').map(Number);
+  map.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:[60,60],maxZoom:18});hideSideIfNarrow();
+}));
+
+// unmatched
+document.getElementById('umh').textContent=DATA.unmatched.length+' billing addresses could not be matched to a City address point or parcel (typo, mobile-home space, or address not in GIS).';
+document.getElementById('um').innerHTML=DATA.unmatched.map(a=>'<li>'+esc(a)+'</li>').join('');
+
+// search
+const idx=billed.map(x=>({s:x.b[2].toUpperCase(),m:x.m,l:'Billed',c:COL.billed,k:'billed'}))
+  .concat(aps.map(x=>({s:x.a[2].toUpperCase(),m:x.m,l:'Not billed',c:COL[x.t],k:x.k})))
+  .concat(parcels.filter(x=>x.u.a).map(x=>({s:x.u.a.toUpperCase(),m:x.m,l:'Not billed parcel',c:COL[x.t],k:x.k})));
+const q=document.getElementById('q'),res=document.getElementById('res');
+q.addEventListener('input',()=>{
+  const v=q.value.trim().toUpperCase();res.innerHTML='';
+  if(v.length<3)return;
+  const hits=idx.filter(x=>x.s.includes(v)).slice(0,25);
+  if(!hits.length){res.innerHTML='<div>No address found</div>';return}
+  hits.forEach(h=>{
+    const d=document.createElement('div');
+    d.innerHTML=esc(h.s)+' <span class="pill" style="background:'+h.c+'">'+h.l+'</span>';
+    d.addEventListener('click',()=>{
+      const cb=document.querySelector('input[data-l="'+h.k+'"]');
+      if(!cb.checked){cb.checked=true;G[h.k].addTo(map)}
+      if(!G[h.k].hasLayer(h.m))G[h.k].addLayer(h.m);
+      const ll=h.m.getLatLng?h.m.getLatLng():h.m.getBounds().getCenter();
+      map.setView(ll,18);h.m.openPopup(ll);hideSideIfNarrow();
+    });
+    res.appendChild(d);
+  });
+});
+document.getElementById('tog').addEventListener('click',()=>document.getElementById('side').classList.toggle('hide'));
+hideSideIfNarrow();
+</script>
+</body>
+</html>
