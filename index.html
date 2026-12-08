@@ -128,8 +128,8 @@ summary{cursor:pointer;color:var(--mut);font-size:12.5px}
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script type="module">
-const DATA=await (await fetch("data.json")).json();
-DATA.streets=await (await fetch("streets.json")).json();DATA.parcels=await (await fetch("parcels.json")).json();
+const DATA=await (await fetch("data.json",{cache:"no-cache"})).json();
+DATA.streets=await (await fetch("streets.json",{cache:"no-cache"})).json();DATA.parcels=await (await fetch("parcels.json",{cache:"no-cache"})).json();
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim();
 const COL={billed:css('billed'),sf:css('sf'),new:css('new'),duplex:css('duplex'),condo:css('condo'),unit:css('unit'),lot:css('lot'),multi:css('multi'),other:css('other')};
 const APN={sf:'Single-family dwelling',new:'Structure type not yet coded',duplex:'Duplex / multi-unit',condo:'Residential condominium',unit:'Unit in multi-unit building'};
@@ -210,7 +210,7 @@ const gSt=L.layerGroup(),gLab=L.layerGroup().addTo(map),gPar=L.layerGroup();let 
 const stW=(c,z)=>c===2?(z>=17?11:z>=16?8:z>=14?5:3):c===1?(z>=17?8:z>=16?5.5:z>=14?2.5:1):(z>=16?2:1);
 if(DATA.streets)DATA.streets.lines.forEach(s=>{L.polyline(s[1],{renderer:rSt,pane:'streets',interactive:false,c:s[0],color:s[0]===2?'#f4d98f':s[0]===1?'#ffffff':'#f4f6f7',weight:stW(s[0],13),lineCap:'round'}).addTo(gSt)});
 function buildPar(){if(parBuilt||!DATA.parcels)return;parBuilt=true;DATA.parcels.forEach(p=>{const m=L.polygon(p[0],{renderer:rParcel,pane:'parcels',color:'#8a96a3',weight:.8,fill:true,fillOpacity:0});
-  m.bindPopup(()=>popup(p[2],p[5]?'Billed parcel':'Parcel not billed',p[5]?COL.billed:'#6b7783',[['Parcel',p[1]],['Auditor class',p[3]],['Year built',p[4]]]));gPar.addLayer(m)})}
+  m.bindPopup(()=>popup(p[2],p[5]===1?'Billed parcel':p[5]===2?'Reviewed · removed from not-billed list':'Parcel · not on billing list',p[5]===1?COL.billed:'#6b7783',[['Note',p[5]===2?'Reviewed by City staff: non-residential use or no home. Not counted as unbilled.':''],['Parcel',p[1]],['Auditor class',p[3]],['Year built',p[4]]]));gPar.addLayer(m)})}
 function ctx(){const z=map.getZoom(),ls=document.getElementById('ls').checked,lp=document.getElementById('lp').checked;
   if(ls&&DATA.streets){if(!map.hasLayer(gSt))gSt.addTo(map);gSt.eachLayer(l=>{const w=stW(l.options.c,z);if(l.options.weight!==w)l.setStyle({weight:w})})}else if(map.hasLayer(gSt))map.removeLayer(gSt);
   if(lp&&z>=15&&DATA.parcels){buildPar();if(!map.hasLayer(gPar)){gPar.addTo(map);reorder()}}else if(map.hasLayer(gPar))map.removeLayer(gPar);
