@@ -43,7 +43,8 @@ tr.z:hover{background:#f0f4f8}
 .pill{display:inline-block;font-size:11px;padding:1px 6px;border-radius:9px;color:#fff;vertical-align:1px}
 details{margin-top:8px}
 summary{cursor:pointer;color:var(--mut);font-size:12.5px}
-.um{columns:2;font-size:12px;margin:6px 0 0;padding:0;list-style:none}
+.um{columns:1;font-size:12px;margin:6px 0 0;padding:0;list-style:none}
+.um li{margin:0 0 6px}
 
 .slab{position:absolute;font:600 11px/1 system-ui,sans-serif;color:#39434d;white-space:nowrap;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;pointer-events:none}
 .slab.mj{font-size:12px;color:#1c2630}
@@ -60,7 +61,7 @@ summary{cursor:pointer;color:var(--mut);font-size:12.5px}
 <div id="app">
 <aside id="side">
   <h1>Hilliard Solid Waste Billing Coverage</h1>
-  <p class="sub">Billing list dated 12/3/2026 compared with City address points, Franklin County Auditor parcels and OpenGov permits (pulled 12/4/2026). Streets, street names and parcel lines are drawn from Franklin County GIS; zoom in for parcel boundaries.</p>
+  <p class="sub">Billing list dated 12/3/2026 compared with City address points, Franklin County Auditor parcels and OpenGov permits (pulled 12/4/2026), with Local Waste review notes of 12/9/2026. Streets, street names and parcel lines are drawn from Franklin County GIS; zoom in for parcel boundaries.</p>
   <div class="tiles" id="tiles"></div>
 
   <h2>Find an address</h2>
@@ -85,6 +86,7 @@ summary{cursor:pointer;color:var(--mut);font-size:12.5px}
 
   <div class="frow"><span>County record check</span><select id="fv"><option value="">All</option><option value="home">Home on record</option><option value="vacant">No building on record</option><option value="other">Other / unclear</option></select></div>
   <div class="frow"><span>OpenGov permit / CO</span><select id="fc"><option value="">All</option><option value="OP">CO issued (full or partial)</option><option value="AS">Permit open, no CO</option><option value="Z">No permit found (new subdivisions)</option></select></div>
+  <select id="fl" hidden><option value=""></option></select>
   <p class="hint">Single-family points were also matched 12/4/2026 to OpenGov residential building permits and their Certificate of Occupancy steps. Hollow orange ring = permit open, no CO yet.</p>
   <p class="hint">Single-family points were checked 12/4/2026 against the County Auditor's current parcels and building footprints. Solid dark-ringed dot = home on record; hollow ring = no building on record.</p>
 
@@ -117,6 +119,7 @@ summary{cursor:pointer;color:var(--mut);font-size:12.5px}
    <li><b>County record check.</b> Each unbilled single-family point was queried against the Auditor's current Tax Parcel layer (class code, year built, building value, owner, last sale) and the County building footprint layer within 12 metres. Result: home on record, footprint only, non-residential building, or no building on record.</li>
    <li><b>Aerial check.</b> The new-subdivision clusters were viewed on the most recent public orthophoto (Esri World Imagery, flown 3/9/2025). It predates most 2026 construction, so it was used only as background evidence.</li>
    <li><b>OpenGov permit and CO check.</b> Unbilled addresses on streets in the newer subdivisions were matched by house number and street to OpenGov "Building Permit - Residential" records. For each match the workflow was read for a completed Certificate of Occupancy or Certificate of Partial Occupancy step, with its date and the permit number.</li>
+   <li><b>Hauler review.</b> The list of unbilled addresses that appear to have a home, and the billing rows that could not be placed, went to Local Waste. Its notes of 12/9/2026 were applied: addresses billed under a different address or since activated now show as billed, and businesses were taken off the not-billed list.</li>
   </ol>
   <p class="hint">Limits: Auditor values and footprints lag new construction; the OpenGov match covers one record type and exact house numbers, so a permit filed under a different address format would be missed; older homes were not checked for a CO.</p>
   </details>
@@ -165,7 +168,7 @@ const G={};
 const parcels=DATA.unbilled.map(u=>{
   const t=u.t==='two'?'other':u.t;
   const m=L.polygon(u.r,{renderer:rParcel,pane:'parcels',color:COL[t],weight:1.5,fillColor:COL[t],fillOpacity:t==='sf'?.5:.25});
-  m.bindPopup(()=>popup(u.a,'Not billed · parcel',COL[t],[['Note',u.n],['Parcel',u.p],['Auditor class',u.d],['Year built',u.y],['Subdivision',u.sn],['Owner',u.o],['Last sale',u.sy],['Approx. acres',u.ac]]));
+  m.bindPopup(()=>popup(u.a,'Not billed · parcel',COL[t],[['Note',u.n],['Local Waste',u.lw],['Last transfer',u.lt],['Parcel',u.p],['Auditor class',u.d],['Year built',u.y],['Subdivision',u.sn],['Owner',u.o],['Last sale',u.sy],['Approx. acres',u.ac]]));
   return {m,t,u,k:'p-'+t};
 });
 // unbilled address points
@@ -173,19 +176,19 @@ const aps=DATA.ap.map(a=>{
   const t=a[3];
   const v=a[9]||'', co=a[10]||'', vac='BNX'.includes(v)&&v!==''&&co!=='O'&&co!=='P';
   const m=L.circleMarker([a[0],a[1]],vac?{renderer:rPts,pane:'parcels',radius:4.5,color:co==='A'?COL.new:COL[t],weight:2,fillColor:co==='A'?'#ffe9c7':'#fff',fillOpacity:.9}:{renderer:rPts,pane:'parcels',radius:v?6.5:5,color:v?'#1c2630':'#fff',weight:v?1.5:1,fillColor:COL[t],fillOpacity:.95});
-  m.bindPopup(()=>popup(a[2],'Not billed · address point',COL[t],[['Note',a[12]],['OpenGov',a[11]],['County record',VN[v]],['Structure type',APN[t]],['Subdivision',DATA.apsubs[a[4]]],['Address edited',a[5]],['Parcel',a[8]],['Parcel class',a[6]],['Year built',a[7]]]));
+  m.bindPopup(()=>popup(a[2],'Not billed · address point',COL[t],[['Note',a[12]],['Local Waste',a[13]],['Last transfer',a[15]],['OpenGov',a[11]],['County record',VN[v]],['Structure type',APN[t]],['Subdivision',DATA.apsubs[a[4]]],['Address edited',a[5]],['Parcel',a[8]],['Parcel class',a[6]],['Year built',a[7]]]));
   return {m,t,a,k:'ap-'+t};
 });
 // billed
 const billed=DATA.billed.map(b=>{
   const m=L.circleMarker([b[0],b[1]],{renderer:rPts,pane:'parcels',radius:3,stroke:false,fillColor:COL.billed,fillOpacity:.75});
-  m.bindPopup(()=>popup(b[2],'Billed',COL.billed,[['Match',b[3]?'Approximate (spelling differs from City address)':'Exact']]));
+  m.bindPopup(()=>popup(b[2],'Billed',COL.billed,[['Note',b[4]],['Match',b[4]?'':(b[3]?'Approximate (spelling differs from City address)':'Exact')]]));
   G.billed.addLayer(m);
   return {m,b};
 });
 
 function refresh(){
-  const fy=+document.getElementById('fy').value, fb=+document.getElementById('fb').value, fa=document.getElementById('fa').checked, fv=document.getElementById('fv').value, fc=document.getElementById('fc').value;
+  const fy=+document.getElementById('fy').value, fb=+document.getElementById('fb').value, fa=document.getElementById('fa').checked, fv=document.getElementById('fv').value, fc=document.getElementById('fc').value, fl=document.getElementById('fl').value;
   const n={};
   Object.keys(G).forEach(k=>{if(k!=='billed'){G[k].clearLayers();n[k]=0}});
   parcels.forEach(p=>{
@@ -197,6 +200,7 @@ function refresh(){
     if(fy&&!(p.a[5]>=fy))return;
     if(fv&&p.a[9]&&VG[p.a[9]]!==fv)return;
     if(fc&&p.a[9]&&!fc.includes(p.a[10]||'-'))return;
+    if(fl&&p.a[9]&&(p.a[14]||'-')!==fl)return;
     G[p.k].addLayer(p.m);n[p.k]++;
   });
   Object.keys(n).forEach(k=>document.getElementById('c-'+k).textContent=fmt(n[k]));
@@ -233,7 +237,7 @@ map.on('moveend zoomend',ctx);
   if(cb.checked)G[k].addTo(map);
   cb.addEventListener('change',()=>{cb.checked?G[k].addTo(map):map.removeLayer(G[k]);reorder()});
 });
-['fy','fb','fa','fv','fc'].forEach(id=>document.getElementById(id).addEventListener('change',refresh));
+['fy','fb','fa','fv','fc','fl'].forEach(id=>document.getElementById(id).addEventListener('change',refresh));
 refresh();ctx();
 
 // tiles
@@ -261,7 +265,7 @@ document.querySelectorAll('tr.z').forEach(tr=>tr.addEventListener('click',()=>{
 }));
 
 // unmatched
-document.getElementById('umh').textContent=DATA.unmatched.length+' billing addresses could not be matched to a City address point or parcel (typo, mobile-home space, or address not in GIS).';
+document.getElementById('umh').textContent=DATA.unmatched.length+' billing addresses are still not placed on the map. The other 12 from the original list were resolved with Local Waste on 12/9/2026.';
 document.getElementById('um').innerHTML=DATA.unmatched.map(a=>'<li>'+esc(a)+'</li>').join('');
 
 // search
